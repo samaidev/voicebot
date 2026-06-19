@@ -1,2 +1,45 @@
+# === 项目级敏感 / 大目录 ===
 skills/
+upload/
 node_modules/
+.env
+
+# === Android SDK / JDK 临时工具链（不应进仓库） ===
+tools/
+android-sdk/
+.gradle/
+
+# === Android 构建产物 ===
+**/build/
+**/captures/
+**/.externalNativeBuild/
+**/.cxx/
+
+# === APK / AAB 等二进制产物（保留源码即可重新生成） ===
+*.apk
+*.aab
+*.aar
+*.ap_
+*.dex
+
+# === APK 输出目录 ===
+download/
+
+# === IDE ===
+.idea/
+*.iml
+.vscode/
+
+# === 系统 ===
+.DS_Store
+Thumbs.db
+
+# === Gradle / Java ===
+*.class
+*.log
+local.properties
+.gradle/
+gradle/wrapper/gradle-wrapper.jar
+
+# === Kotlin ===
+.kotlin/
