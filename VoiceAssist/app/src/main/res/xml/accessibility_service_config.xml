@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    无障碍服务配置：
+    - 监听所有类型的事件（包括文本变化、窗口变化）
+    - 不需要检索窗口内容（避免性能开销），需要时按需调用 rootInActiveWindow
+    - 不反馈任何触觉 / 语音反馈，由 App 自行控制
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeViewTextChanged|typeWindowContentChanged|typeWindowStateChanged|typeViewScrolled"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagIncludeNotImportantViews|flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/accessibility_service_description"
+    android:notificationTimeout="100"
+    android:packageNames=""
+    android:settingsActivity="com.zai.voiceassist.MainActivity" />

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VoiceAssist</string>
+    <string name="accessibility_service_label">VoiceAssist 屏幕朗读</string>
+    <string name="accessibility_service_description">
+        监听屏幕上的文本变化，当自动朗读开启时，将新增文本通过 TTS 朗读出来。
+        同时配合悬浮球提供语音输入 / 屏幕朗读一体化体验。
+    </string>
+    <string name="floating_notification_title">VoiceAssist 运行中</string>
+    <string name="floating_notification_text">悬浮球已显示，长按说话，单击打开菜单</string>
+</resources>
