@@ -159,9 +159,7 @@ class VoiceInputManager(
         private const val TAG = "VoiceInputMgr"
 
         /** 设备是否支持语音识别 */
-        fun isAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(null) ||
-                try {
-                    SpeechRecognizer::class.java.methods.isNotEmpty()
-                } catch (_: Throwable) { false }
+        fun isAvailable(ctx: Context): Boolean =
+            SpeechRecognizer.isRecognitionAvailable(ctx)
     }
 }

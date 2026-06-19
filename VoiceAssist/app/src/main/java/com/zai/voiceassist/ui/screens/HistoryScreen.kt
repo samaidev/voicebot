@@ -98,7 +98,10 @@ fun HistoryScreen() {
                 }
                 item {
                     Spacer(Modifier.height(20.dp))
-                    OutlinedButton("刷新") { refreshKey++ }
+                    OutlinedButton("刷新") {
+                        refreshKey++
+                        Unit
+                    }
                 }
             }
         }

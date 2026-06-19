@@ -150,15 +150,15 @@ fun GradientButton(
 
 /**
  * 描边按钮（次要操作）
+ * 注意：签名不包含 Modifier 参数，避免 Compose 编译器把尾随 lambda 重排到 modifier 位置
  */
 @Composable
 fun OutlinedButton(
     text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
     Box(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
             .background(Colors.BgCardAlt, RoundedCornerShape(14.dp))
@@ -174,7 +174,6 @@ fun OutlinedButton(
         )
     }
 }
-
 /**
  * 状态徽章：圆点 + 文本
  */
