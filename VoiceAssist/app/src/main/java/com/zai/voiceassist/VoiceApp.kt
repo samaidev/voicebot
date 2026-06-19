@@ -29,6 +29,7 @@ class VoiceApp : Application() {
         history = HistoryStore(this)
         tts = TtsManager(this).apply {
             attachHistory(history)
+            attachPrefs(prefs)
             init()
         }
     }

@@ -51,12 +51,33 @@ class TtsManager(private val context: Context) {
                     ready = true
                 }
                 tts?.setOnUtteranceProgressListener(progressListener)
-                Log.d(TAG, "TTS init success, ready=$ready")
+                // 应用持久化的语速 / 音调
+                appPrefs?.let {
+                    tts?.setSpeechRate(it.ttsSpeed)
+                    tts?.setPitch(it.ttsPitch)
+                }
+                Log.d(TAG, "TTS init success, ready=$ready, draining ${pendingQueue.size} pending")
+                // 关键修复：init 完成后立即排空所有缓存的待朗读文本
+                val queue = ArrayList(pendingQueue)
+                pendingQueue.clear()
+                queue.forEach { (text, id) -> doSpeak(text, id) }
             } else {
                 Log.e(TAG, "TTS init failed: $status")
                 ready = false
+                initError = status
             }
         }
+    }
+
+    /** TTS 初始化失败码，供 UI 层提示用户 */
+    var initError: Int = 0
+        private set
+
+    private var appPrefs: com.zai.voiceassist.data.PrefsManager? = null
+
+    /** 注入偏好设置以便在 init 完成后应用语速 / 音调 */
+    fun attachPrefs(prefs: com.zai.voiceassist.data.PrefsManager) {
+        appPrefs = prefs
     }
 
     /** 设置语速（0.5 ~ 2.0） */
@@ -71,17 +92,24 @@ class TtsManager(private val context: Context) {
 
     /**
      * 朗读文本。自动加入队列。
+     * 若 TTS 还未就绪，会缓存到 pendingQueue，init 完成后会自动朗读。
      */
     fun speak(text: String) {
         if (text.isBlank()) return
         val utteranceId = UUID.randomUUID().toString()
         if (!ready) {
-            // TTS 未就绪时缓存
-            pendingQueue.add(text to utteranceId)
+            // TTS 未就绪时缓存（最多 20 条，防止用户狂点）
+            if (pendingQueue.size < 20) {
+                pendingQueue.add(text to utteranceId)
+                Log.d(TAG, "TTS 未就绪，缓存待朗读：${text.take(30)}… (队列长度=${pendingQueue.size})")
+            }
             return
         }
         doSpeak(text, utteranceId)
     }
+
+    /** TTS 是否已就绪 */
+    fun isReady(): Boolean = ready
 
     private fun doSpeak(text: String, utteranceId: String) {
         tts?.let {

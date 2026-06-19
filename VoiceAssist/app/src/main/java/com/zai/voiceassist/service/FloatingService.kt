@@ -101,9 +101,28 @@ class FloatingService : Service() {
             onStateChange = { state ->
                 handler.post { updateBallState(state) }
             }
+            onResult = { text ->
+                handler.post {
+                    Toast.makeText(
+                        this@FloatingService,
+                        "识别结果：$text\n（已写入剪贴板）",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
         }
         createNotificationChannel()
-        startForeground(Constants.NOTIFICATION_ID, buildNotification())
+        // 关键：Android 10+ 使用麦克风的前台服务必须显式声明 serviceType
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                Constants.NOTIFICATION_ID,
+                buildNotification(),
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            )
+        } else {
+            startForeground(Constants.NOTIFICATION_ID, buildNotification())
+        }
         if (PermissionHelper.hasOverlay(this)) {
             attachFloatingBall()
         } else {
@@ -133,8 +152,10 @@ class FloatingService : Service() {
             setImageResource(R.drawable.floating_ball_cyan)
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundResource(R.drawable.ball_bg)
-            isClickable = true
+            // 关键修复：禁止 ImageView 自己消费触摸事件，让事件冒泡到 container 的 OnTouchListener
+            isClickable = false
             isFocusable = false
+            isLongClickable = false
         }
         ballImageView = ball
 
@@ -142,6 +163,10 @@ class FloatingService : Service() {
             addView(ball, FrameLayout.LayoutParams(sizePx, sizePx).apply {
                 gravity = Gravity.CENTER
             })
+            // 关键：让 container 自身处理触摸，而不是子 View
+            isClickable = true
+            isFocusable = false
+            isLongClickable = false
         }
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
@@ -155,6 +180,7 @@ class FloatingService : Service() {
             sizePx,
             type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                     WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
@@ -189,6 +215,7 @@ class FloatingService : Service() {
      *   - 否则 → 单击：TTS 正在朗读则暂停，否则弹菜单
      */
     private fun handleTouch(event: MotionEvent): Boolean {
+        Log.d(TAG, "handleTouch action=${event.actionMasked} rawX=${event.rawX} rawY=${event.rawY}")
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
                 initialX = layoutParams?.x ?: 0
@@ -196,6 +223,7 @@ class FloatingService : Service() {
                 initialTouchX = event.rawX
                 initialTouchY = event.rawY
                 longPressTriggered = false
+                handler.removeCallbacks(longPressRunnable)
                 handler.postDelayed(longPressRunnable, Constants.LONG_PRESS_THRESHOLD_MS)
                 return true
             }
@@ -245,25 +273,47 @@ class FloatingService : Service() {
     /** 长按触发：开始语音输入 */
     private fun triggerVoiceInput() {
         ballView?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        Log.i(TAG, "triggerVoiceInput 被触发")
 
+        // 1. 检查麦克风权限
         if (!PermissionHelper.hasRecordAudio(this)) {
-            Toast.makeText(this, "缺少麦克风权限，请在系统设置授权", Toast.LENGTH_LONG).show()
-            // 引导回主界面授权
+            Log.w(TAG, "缺少麦克风权限")
+            Toast.makeText(this, "缺少麦克风权限，正在跳转授权", Toast.LENGTH_LONG).show()
             val i = Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(i)
             return
         }
 
+        // 2. 检查开关
         if (!app.prefs.voiceInputEnabled) {
-            Toast.makeText(this, "语音输入已被关闭", Toast.LENGTH_SHORT).show()
+            Log.w(TAG, "语音输入开关已关闭")
+            Toast.makeText(this, "语音输入已被关闭，请到主界面打开", Toast.LENGTH_SHORT).show()
             return
         }
 
-        // 若 TTS 正在朗读 → 先暂停再听音
-        if (app.tts.isSpeaking) app.tts.pause()
+        // 3. 检查设备是否支持语音识别
+        if (!VoiceInputManager.isAvailable(this)) {
+            Log.e(TAG, "设备不支持 SpeechRecognizer")
+            Toast.makeText(
+                this,
+                "设备未配置语音识别引擎\n请到「系统设置 → 语言和输入法 → 语音输入」开启 Google 语音输入",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
 
-        Toast.makeText(this, "请说话…", Toast.LENGTH_SHORT).show()
+        // 4. 若 TTS 正在朗读 → 先暂停再听音
+        if (app.tts.isSpeaking) {
+            Log.d(TAG, "TTS 正在朗读，先暂停")
+            app.tts.pause()
+        }
+
+        // 5. 视觉反馈：悬浮球变红
+        ballImageView?.setImageResource(R.drawable.floating_ball_red)
+
+        Log.i(TAG, "开始语音识别...")
+        Toast.makeText(this, "🎤 请说话…", Toast.LENGTH_SHORT).show()
         voiceInput.startListening()
     }
 

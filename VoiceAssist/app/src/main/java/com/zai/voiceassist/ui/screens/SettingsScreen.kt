@@ -90,9 +90,24 @@ fun SettingsScreen() {
                 )
             )
             Spacer(Modifier.height(4.dp))
+            val context = LocalContext.current
             Row {
                 OutlinedButton("测试朗读", onClick = {
-                    VoiceApp.get().tts.speak("您好，这是 VoiceAssist 的朗读测试。当前语速 ${"%.1f".format(speed)} 倍。")
+                    val tts = VoiceApp.get().tts
+                    if (!tts.isReady()) {
+                        android.widget.Toast.makeText(
+                            context,
+                            "TTS 引擎尚未初始化完成，请稍后再试",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                        return@OutlinedButton
+                    }
+                    tts.speak("您好，这是 VoiceAssist 的朗读测试。当前语速 ${"%.1f".format(speed)} 倍。")
+                    android.widget.Toast.makeText(
+                        context,
+                        "已加入朗读队列",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
                 })
             }
         }
